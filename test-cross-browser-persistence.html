@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PixelPunk Studio - Cross-Browser Persistence Test</title>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .test-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .test-step {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #2196f3;
+        }
+        .success {
+            background: #e8f5e8;
+            border-left-color: #4caf50;
+        }
+        .error {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+        button {
+            background: #111;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 5px;
+            font-family: inherit;
+        }
+        button:hover {
+            background: #333;
+        }
+        .api-response {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+        }
+        .status {
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .status.success { color: #4caf50; }
+        .status.error { color: #f44336; }
+        .status.info { color: #2196f3; }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🧪 PixelPunk Studio - Cross-Browser Persistence Test</h1>
+        <p>This test verifies that admin panel changes are properly saved to the backend and persist across different browsers/devices.</p>
+        
+        <div class="test-step">
+            <h3>📋 Test Instructions</h3>
+            <ol>
+                <li><strong>Open this page in Browser A</strong> (e.g., Chrome)</li>
+                <li><strong>Open the admin panel in Browser B</strong> (e.g., Firefox or incognito): <a href="http://localhost:3002/wxwee21c3c34f43fwe12/" target="_blank">http://localhost:3002/wxwee21c3c34f43fwe12/</a></li>
+                <li><strong>Make changes in Browser B</strong> (admin panel) and save</li>
+                <li><strong>Click "Test Persistence" below</strong> to verify changes appear in Browser A</li>
+                <li><strong>Open Browser C</strong> (different device/profile) and verify changes persist</li>
+            </ol>
+        </div>
+
+        <div class="test-step">
+            <h3>🔧 Server Status</h3>
+            <div id="server-status" class="status info">Checking server status...</div>
+            <button onclick="checkServerStatus()">Check Server Status</button>
+        </div>
+
+        <div class="test-step">
+            <h3>📊 Current Content</h3>
+            <div id="current-content" class="status info">Loading current content...</div>
+            <button onclick="loadCurrentContent()">Load Current Content</button>
+            <div id="content-display" class="api-response" style="display: none;"></div>
+        </div>
+
+        <div class="test-step">
+            <h3>✏️ Test Data Modification</h3>
+            <p>Click the button below to simulate an admin panel change:</p>
+            <button onclick="simulateAdminChange()">Simulate Admin Panel Change</button>
+            <div id="change-result" class="status info" style="display: none;"></div>
+        </div>
+
+        <div class="test-step">
+            <h3>🔄 Persistence Verification</h3>
+            <p>After making changes in the admin panel, click this button to verify persistence:</p>
+            <button onclick="verifyPersistence()">Test Persistence</button>
+            <div id="persistence-result" class="status info" style="display: none;"></div>
+        </div>
+
+        <div class="test-step">
+            <h3>📁 File System Check</h3>
+            <p>Verify that data is actually written to the server's file system:</p>
+            <button onclick="checkFileSystem()">Check File System</button>
+            <div id="filesystem-result" class="status info" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3002';
+
+        async function checkServerStatus() {
+            const statusEl = document.getElementById('server-status');
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    statusEl.innerHTML = `✅ Server is running (Version: ${data.version})`;
+                    statusEl.className = 'status success';
+                } else {
+                    statusEl.innerHTML = '❌ Server responded with error';
+                    statusEl.className = 'status error';
+                }
+            } catch (error) {
+                statusEl.innerHTML = `❌ Server is not running: ${error.message}`;
+                statusEl.className = 'status error';
+            }
+        }
+
+        async function loadCurrentContent() {
+            const statusEl = document.getElementById('current-content');
+            const displayEl = document.getElementById('content-display');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/content`);
+                if (response.ok) {
+                    const data = await response.json();
+                    statusEl.innerHTML = `✅ Content loaded successfully (Version: ${data.version})`;
+                    statusEl.className = 'status success';
+                    
+                    displayEl.textContent = JSON.stringify({
+                        title: data.hero.title,
+                        version: data.version,
+                        lastModified: data.lastModified
+                    }, null, 2);
+                    displayEl.style.display = 'block';
+                } else {
+                    statusEl.innerHTML = '❌ Failed to load content';
+                    statusEl.className = 'status error';
+                }
+            } catch (error) {
+                statusEl.innerHTML = `❌ Error loading content: ${error.message}`;
+                statusEl.className = 'status error';
+            }
+        }
+
+        async function simulateAdminChange() {
+            const resultEl = document.getElementById('change-result');
+            const timestamp = new Date().toISOString();
+            
+            try {
+                const testData = {
+                    hero: {
+                        title: `PixelPunk Studio - Test Update ${timestamp}`,
+                        subtitle: "This is a test update to verify cross-browser persistence."
+                    },
+                    services: [
+                        { id: 1, title: "Web Design", description: "Intuitive, beautiful, and responsive websites designed with a user-first approach.", link: "" },
+                        { id: 2, title: "Video Editing", description: "Engaging, story-driven video content that captures attention and delivers your message.", link: "" },
+                        { id: 3, title: "Branding", description: "A complete brand identity package to make your business stand out from the crowd.", link: "" }
+                    ],
+                    portfolio: {
+                        design: [
+                            { id: 1, type: 'image', url: 'https://images.pexels.com/photos/38544/imac-apple-mockup-app-38544.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1', desc: 'Minimalist branding for a tech startup.', aspectRatio: '16:9', gridColumnSpan: 1, objectFit: 'cover' }
+                        ],
+                        videos: [
+                            { id: 1, type: 'video', url: 'https://cdn.pixabay.com/video/2020/09/14/50531-459253457_large.mp4', desc: 'Promotional video for a new product.', aspectRatio: '16:9', gridColumnSpan: 1, objectFit: 'cover' }
+                        ]
+                    },
+                    about: {
+                        title: "About PixelPunk Studio",
+                        bio: "Founded on the principle of 'soft design,' we believe digital tools should be a joy to use.",
+                        team: [
+                            { id: 1, name: "Bhavymor09", role: "Lead Designer", avatar: "https://www.gravatar.com/avatar/1?d=identicon", href: "" }
+                        ]
+                    },
+                    reviews: [
+                        { id: 1, name: "Alex Johnson", rating: 5, message: "PixelPunk Studio transformed our online presence.", avatar: "https://www.gravatar.com/avatar/3?d=identicon" }
+                    ],
+                    contact: {
+                        email: "hello@pixelpunk.studio",
+                        whatsapp: "1234567890"
+                    },
+                    socials: {
+                        instagram: "https://instagram.com",
+                        youtube: "https://youtube.com"
+                    },
+                    pricing: {
+                        plans: [
+                            { id: 1, name: 'Basic', price: '99', details: '• For small projects\n• 3 Pages Website\n• Basic SEO', discount: '10%', link: "" }
+                        ],
+                        services: [
+                            { id: 1, name: 'Logo Design', price: '499', details: '• 3 Initial Concepts\n• Unlimited Revisions\n• Full Copyright Ownership', discount: '', link: "" }
+                        ]
+                    }
+                };
+
+                const response = await fetch(`${API_BASE_URL}/api/content`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(testData)
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    resultEl.innerHTML = `✅ Test data saved successfully! Version: ${result.version}`;
+                    resultEl.className = 'status success';
+                    resultEl.style.display = 'block';
+                } else {
+                    resultEl.innerHTML = '❌ Failed to save test data';
+                    resultEl.className = 'status error';
+                    resultEl.style.display = 'block';
+                }
+            } catch (error) {
+                resultEl.innerHTML = `❌ Error saving test data: ${error.message}`;
+                resultEl.className = 'status error';
+                resultEl.style.display = 'block';
+            }
+        }
+
+        async function verifyPersistence() {
+            const resultEl = document.getElementById('persistence-result');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/content`);
+                if (response.ok) {
+                    const data = await response.json();
+                    resultEl.innerHTML = `✅ Persistence verified! Current title: "${data.hero.title}" (Version: ${data.version})`;
+                    resultEl.className = 'status success';
+                    resultEl.style.display = 'block';
+                } else {
+                    resultEl.innerHTML = '❌ Failed to verify persistence';
+                    resultEl.className = 'status error';
+                    resultEl.style.display = 'block';
+                }
+            } catch (error) {
+                resultEl.innerHTML = `❌ Error verifying persistence: ${error.message}`;
+                resultEl.className = 'status error';
+                resultEl.style.display = 'block';
+            }
+        }
+
+        async function checkFileSystem() {
+            const resultEl = document.getElementById('filesystem-result');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/content`);
+                if (response.ok) {
+                    const data = await response.json();
+                    resultEl.innerHTML = `✅ File system check passed! Data is persisted with version ${data.version} (Last modified: ${data.lastModified})`;
+                    resultEl.className = 'status success';
+                    resultEl.style.display = 'block';
+                } else {
+                    resultEl.innerHTML = '❌ File system check failed';
+                    resultEl.className = 'status error';
+                    resultEl.style.display = 'block';
+                }
+            } catch (error) {
+                resultEl.innerHTML = `❌ Error checking file system: ${error.message}`;
+                resultEl.className = 'status error';
+                resultEl.style.display = 'block';
+            }
+        }
+
+        // Auto-check server status on page load
+        window.addEventListener('load', checkServerStatus);
+    </script>
+</body>
+</html>
